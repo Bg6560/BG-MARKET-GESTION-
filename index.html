@@ -606,6 +606,8 @@ body.v2-sheet-create #v2SheetCreate,body.v2-sheet-more #v2SheetMore,body.v2-shee
 @media (max-width:360px){.h-goal{grid-template-columns:1fr;justify-items:center;}.h-goal>div{width:100%;}}
 @media (prefers-reduced-motion:reduce){.h-ring .prog,.v2-sheet,.v2-fab svg{transition:none!important;}.h-bar i{animation:none;transform:none;}}
 
+.pf-btn{margin-left:10px;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line,rgba(127,127,127,.3));background:transparent;color:inherit;font:600 12px inherit;cursor:pointer}
+.cmd-fo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.cmd-fo .ui-hint{width:100%}.cmd-fo-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left}.cmd-fo-btn.on{border-color:var(--ok,#16a34a);box-shadow:inset 0 0 0 1px var(--ok,#16a34a)}.cmd-fo-btn small{font-size:11px;opacity:.75}
 </style>
 <style id="ui-v2">
 /* ===== V2 : COMPOSANTS COMMUNS (ui-*) — charte BG-MARKET 2026 ===== */
@@ -2469,7 +2471,7 @@ auth.onAuthStateChanged(async user=>{
       document.getElementById('app-page').style.display='flex';
       updateNavUser();syncPaint();syncRestore();updatePresence();pushSync();
       setInterval(updatePresence,60000);
-      splashDone(function(){goTab('dashboard');pushOpenPending();});
+      splashDone(function(){goTab('dashboard');pushOpenPending();setTimeout(stockBasAlerte,1500);});
     }else{
       document.getElementById('login-page').style.display='flex';
       document.getElementById('app-page').style.display='none';
@@ -2877,90 +2879,64 @@ async function delPrecommande(id){
 }
 
 
-function recuPrecommande(id){
-  // Chercher les données dans allPrecommandes d'abord
-  var p=allPrecommandes.find(function(x){return x.id===id;});
-  if(!p){db.collection('precommandes').doc(id).get().then(function(snap){if(snap.exists){recuPrecommandeData(Object.assign({id:id},snap.data()));}});return;}
-  recuPrecommandeData(p);
+/* Préfacture : un document par versement (acompte compris). La facture n'est faite qu'une fois la précommande soldée. */
+function prePaiements(p){
+  var l=[];
+  if(p.acompte>0)l.push({montant:p.acompte,date:p.date||'',mode:'',note:'Acompte'});
+  (p.versements||[]).forEach(function(v){l.push(v);});
+  return l;
 }
-
-function recuPrecommandeData(p){
-  var tot=p.prixTotal||0;
-  var vers=(p.versements||[]).reduce(function(a,v){return a+(v.montant||0);},0)+(p.acompte||0);
-  var rest=Math.max(0,tot-vers);
-  var pct=tot>0?Math.round(vers/tot*100):0;
-  var gs=globalSettings||{};
-  var bizName=gs.bizName||'BG Market';
-  var bizPhone=gs.bizPhone||'05 65 60 36 89';
-
-  // Créer le reçu HTML
-  var recuHTML='<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>'+
-    'body{margin:0;padding:0;font-family:Arial,sans-serif;background:#0d1b2a;}'+
-    '.recu{background:linear-gradient(135deg,#0d1b2a,#112236);max-width:400px;margin:0 auto;padding:24px;color:#e8e4d8;}'+
-    '.header{text-align:center;border-bottom:2px solid rgba(249,115,22,0.4);padding-bottom:16px;margin-bottom:16px;}'+
-    '.logo{font-size:22px;font-weight:900;color:#f97316;font-family:serif;margin-bottom:4px;}'+
-    '.badge{display:inline-block;background:rgba(249,115,22,0.15);border:1px solid rgba(249,115,22,0.5);color:#fb923c;font-size:11px;font-weight:700;padding:4px 14px;border-radius:20px;letter-spacing:1px;margin-bottom:8px;}'+
-    '.title{font-size:18px;font-weight:800;color:#fff;margin:8px 0 4px;}'+
-    '.subtitle{font-size:11px;color:rgba(255,255,255,0.5);}'+
-    '.section{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;margin-bottom:12px;}'+
-    '.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;}'+
-    '.row-label{color:rgba(255,255,255,0.6);}'+
-    '.row-value{font-weight:700;color:#fff;}'+
-    '.product{font-size:15px;font-weight:800;color:#f97316;text-align:center;padding:10px;background:rgba(249,115,22,0.08);border-radius:8px;margin-bottom:12px;}'+
-    '.progress-wrap{background:rgba(0,0,0,0.3);border-radius:20px;height:8px;overflow:hidden;margin:10px 0;}'+
-    '.progress-bar{background:linear-gradient(90deg,#f97316,#fb923c);height:100%;border-radius:20px;}'+
-    '.progress-labels{display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,0.5);margin-top:3px;}'+
-    '.total-verse{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);border-radius:10px;padding:12px;text-align:center;margin:12px 0;}'+
-    '.total-verse .amount{font-size:24px;font-weight:900;color:#22c55e;}'+
-    '.reste{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:10px;text-align:center;}'+
-    '.reste .amount{font-size:18px;font-weight:800;color:#ef4444;}'+
-    '.footer{text-align:center;border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;margin-top:12px;font-size:11px;color:rgba(255,255,255,0.4);}'+
-    '.footer strong{color:#f97316;}'+
+function preNumPF(id,n){return 'PF-'+String(id||'').slice(0,5).toUpperCase()+'-'+n;}
+function recuPrecommande(id,k){
+  var p=allPrecommandes.find(function(x){return x.id===id;});
+  if(!p){db.collection('precommandes').doc(id).get().then(function(snap){if(snap.exists){recuPrecommandeData(Object.assign({id:id},snap.data()),k);}});return;}
+  recuPrecommandeData(p,k);
+}
+function recuPrecommandeData(p,k){
+  var pays=prePaiements(p);
+  if(!pays.length){showToast('Aucun versement : pas encore de préfacture','e');return;}
+  if(!(k>=0&&k<pays.length))k=pays.length-1;
+  var tot=p.prixTotal||0,jour=pays[k];
+  var vers=pays.slice(0,k+1).reduce(function(a,v){return a+(v.montant||0);},0);
+  var rest=Math.max(0,tot-vers),pct=tot>0?Math.min(100,Math.round(vers/tot*100)):0;
+  var gs=globalSettings||{},bizName=gs.bizName||'BG Market',bizPhone=gs.bizPhone||'05 65 60 36 89',num=preNumPF(p.id,k+1);
+  var row=function(a,b,st){return '<div class="row"><span class="row-label">'+a+'</span><span class="row-value"'+(st?' style="'+st+'"':'')+'>'+b+'</span></div>';};
+  var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Préfacture '+num+'</title><style>'+
+    'body{margin:0;font-family:Arial,sans-serif;background:#eef1f5;color:#111}'+
+    '.recu{background:#fff;max-width:420px;margin:0 auto;padding:24px}'+
+    '.header{text-align:center;border-bottom:2px solid #f97316;padding-bottom:14px;margin-bottom:14px}'+
+    '.logo{font-size:22px;font-weight:900;color:#f97316}'+
+    '.badge{display:inline-block;background:#fff1e6;color:#c2410c;font-size:12px;font-weight:700;padding:4px 14px;border-radius:20px;letter-spacing:1px;margin:8px 0 4px}'+
+    '.num{font-size:12px;color:#555}.title{font-size:18px;font-weight:800;margin:8px 0 2px}.sub{font-size:12px;color:#666}'+
+    '.product{font-size:15px;font-weight:800;text-align:center;padding:10px;background:#f6f7f9;border-radius:8px;margin-bottom:12px}'+
+    '.section{border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin-bottom:12px}'+
+    '.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:13px}.row-label{color:#555}.row-value{font-weight:700;text-align:right}'+
+    '.jour{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:12px;text-align:center;margin:12px 0}.jour .amount{font-size:26px;font-weight:900;color:#15803d}'+
+    '.bar{background:#e5e7eb;border-radius:20px;height:8px;overflow:hidden;margin:10px 0 4px}.bar b{display:block;height:100%;background:#f97316}'+
+    '.reste{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px;text-align:center}.reste .amount{font-size:20px;font-weight:800;color:#b91c1c}'+
+    '.solde{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:12px;text-align:center;color:#15803d;font-weight:800}'+
+    '.mention{font-size:11px;color:#666;text-align:center;margin-top:12px;line-height:1.5}'+
+    '.footer{text-align:center;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:12px;font-size:12px;color:#555}.footer strong{color:#f97316}'+
+    '@media print{body{background:#fff}}'+
     '</style></head><body><div class="recu">'+
-    '<div class="header">'+
-      '<div class="logo">'+esc(bizName)+'</div>'+
-      '<div class="badge">RECU DE PRECOMMANDE</div>'+
-      '<div class="title">'+esc(p.client)+'</div>'+
-      '<div class="subtitle">'+esc(p.tel)+'</div>'+
-      '<div class="subtitle">Date: '+(p.date||new Date().toLocaleDateString('fr-FR'))+'</div>'+
-    '</div>'+
+    '<div class="header"><div class="logo">'+esc(bizName)+'</div><div class="badge">PRÉFACTURE</div><div class="num">N° '+esc(num)+' · '+esc(jour.date||new Date().toLocaleDateString('fr-FR'))+'</div>'+
+      '<div class="title">'+esc(p.client)+'</div><div class="sub">'+esc(p.tel)+'</div></div>'+
     '<div class="product">'+esc(p.produit)+'</div>'+
-    '<div class="section">'+
-      '<div class="row"><span class="row-label">Prix total</span><span class="row-value">'+fF(tot)+'</span></div>'+
-      '<div class="row"><span class="row-label">Acompte initial</span><span class="row-value">'+fF(p.acompte||0)+'</span></div>'+
-      (p.versements&&p.versements.length?'<div style="border-top:1px solid rgba(255,255,255,0.08);margin:6px 0;padding-top:6px">'+
-        p.versements.map(function(v){return '<div class="row"><span class="row-label">'+esc(v.note||'Versement')+'</span><span class="row-value" style="color:#93c5fd">+'+fF(v.montant)+'</span></div>';}).join('')+
-      '</div>':'')+
-    '</div>'+
-    '<div class="progress-wrap"><div class="progress-bar" style="width:'+pct+'%"></div></div>'+
-    '<div class="progress-labels"><span>'+pct+'% paye</span><span>'+fF(vers)+' / '+fF(tot)+'</span></div>'+
-    '<div class="total-verse">'+
-      '<div style="font-size:11px;color:rgba(255,255,255,0.6);margin-bottom:4px">MONTANT TOTAL VERSE</div>'+
-      '<div class="amount">'+fF(vers)+'</div>'+
-    '</div>'+
-    (rest>0?'<div class="reste"><div style="font-size:11px;color:rgba(255,255,255,0.6);margin-bottom:4px">RESTE A PAYER</div><div class="amount">'+fF(rest)+'</div></div>':
-      '<div style="background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.4);border-radius:10px;padding:12px;text-align:center;color:#22c55e;font-weight:800;font-size:14px">INTEGRALEMENT PAYE</div>')+
-    (p.dateRetrait?'<div style="text-align:center;font-size:12px;color:rgba(249,115,22,0.8);margin-top:10px;padding:8px;background:rgba(249,115,22,0.08);border-radius:8px">Date de retrait prevue: <strong style=\'color:#f97316\'>'+esc(p.dateRetrait)+'</strong></div>':'')+
-    '<div class="footer">'+
-      'Merci pour votre confiance !<br>'+
-      '<strong>'+esc(bizName)+'</strong> — '+esc(bizPhone)+
-    '</div>'+
-  '</div></body></html>';
-
-  // Ouvrir le reçu dans une nouvelle fenêtre
+    '<div class="jour"><div style="font-size:11px;color:#555;margin-bottom:4px">VERSEMENT DU '+esc(jour.date||'')+(jour.mode?' · '+esc(jour.mode):'')+'</div><div class="amount">'+fF(jour.montant||0)+'</div></div>'+
+    '<div class="section">'+row('Prix total',fF(tot))+
+      pays.slice(0,k+1).map(function(v,i){return row(esc(i===0&&p.acompte>0?'Acompte':(v.note&&v.note!=='Versement'?v.note:'Versement '+(i+(p.acompte>0?0:1))))+' · '+esc(v.date||''),'+'+fF(v.montant||0),'color:#15803d');}).join('')+
+      row('Total versé',fF(vers))+'</div>'+
+    '<div class="bar"><b style="width:'+pct+'%"></b></div><div class="sub" style="text-align:right">'+pct+' % payé</div>'+
+    (rest>0?'<div class="reste" style="margin-top:10px"><div style="font-size:11px;color:#555;margin-bottom:4px">RESTE À PAYER</div><div class="amount">'+fF(rest)+'</div></div>':'<div class="solde" style="margin-top:10px">PAIEMENT COMPLET</div>')+
+    (p.dateRetrait?'<div class="mention">Retrait prévu : <b>'+esc(facDateFr?facDateFr(p.dateRetrait):p.dateRetrait)+'</b></div>':'')+
+    '<div class="mention">Ce document n\'est pas une facture. '+(rest>0?'La facture est remise après le paiement complet.':'Votre facture vous est remise avec le téléphone.')+'</div>'+
+    '<div class="footer">Merci pour votre confiance<br><strong>'+esc(bizName)+'</strong> · '+esc(bizPhone)+'</div>'+
+    '</div></body></html>';
   var w=window.open('','_blank');
-  if(w){
-    w.document.write(recuHTML);
-    w.document.close();
-    setTimeout(function(){
-      // Proposer de partager sur WA
-      var num=(p.tel||'').replace(/[^0-9]/g,'');
-      var waMsg='*RECU DE PRECOMMANDE - '+bizName+'*\n\n'+'Client: '+p.client+'\nProduit: '+p.produit+'\nPrix total: '+fF(tot)+'\nVerse: '+fF(vers)+'\nReste: '+fF(rest)+(p.dateRetrait?'\nRetrait prevu: '+p.dateRetrait:'')+'\n\nMerci !';
-      if(confirm('Envoyer aussi le recap sur WhatsApp au client ?')){
-        window.open('https://wa.me/225'+num+'?text='+encodeURIComponent(waMsg));
-      }
-    },500);
-  }
+  if(w){w.document.write(html);w.document.close();}
+  else showToast('Autorise les fenêtres pour imprimer la préfacture','e');
+  var msg='*'+bizName+' · PRÉFACTURE N° '+num+'*\n\nClient : '+uiName(p.client)+'\nProduit : '+p.produit+'\n\nVersement du '+(jour.date||'')+' : *'+fF(jour.montant||0)+'*\nTotal versé : '+fF(vers)+' sur '+fF(tot)+'\n'+(rest>0?'Reste à payer : *'+fF(rest)+'*\n\nLa facture vous sera remise après le paiement complet.':'*Paiement complet.* Votre facture vous est remise avec le téléphone.')+'\n\nMerci pour votre confiance !\n'+bizName+(gs.bizPhone?' · '+gs.bizPhone:'');
+  setTimeout(function(){if(confirm('Envoyer la préfacture '+num+' au client sur WhatsApp ?'))window.open('https://wa.me/'+facWaNum(p.tel)+'?text='+encodeURIComponent(msg),'_blank');},400);
 }
 
 /* (ancienne fonction retirée) */
@@ -3024,7 +3000,7 @@ function updCmdProd(id,field,val){
   var p=cmdProducts.find(function(x){return x.id===id;});if(!p)return;
   if(field==='qty')p.qty=Math.max(1,parseInt(val)||1);
   else if(field==='prix'||field==='cost')p[field]=parseFloat(val)||0;
-  else{p[field]=val;if(field==='name'&&p.pid&&val!==p._lbl){p.pid='';ordpPaintAll();}}
+  else{p[field]=val;if(field==='name'&&p.pid&&val!==p._lbl){p.pid='';p.offres=null;p.fid='';ordpPaintAll();}}
 }
 function cleanModelName(s){
   return (s||'').replace(/\|/g,' ')
@@ -3072,6 +3048,8 @@ async function saveCmd(){
   var prods=cmdProducts.filter(function(p){return (p.name||'').trim()&&p.prix>0;});
   if(!prods.length){showToast('Ajoute au moins un telephone avec son modele et son prix !','e');return;}
   if(cmdProducts.some(function(p){return (p.name||'').trim()&&!(p.prix>0);})){showToast('Un telephone n a pas de prix de vente !','e');return;}
+  var hors=prods.filter(function(p){return !p.pid;});
+  if(hors.length&&!confirm(hors.map(function(p){return p.name.trim();}).join(', ')+' : pas choisi dans le catalogue. Enregistrer quand même ?'))return;
   if(etatCmd==='quasi-neuf'&&prods.some(function(p){return !(p.cost>0);})){
     if(!confirm('Certains telephones quasi-neufs n ont pas de prix achat. Le benefice sera incomplet. Continuer ?'))return;
   }
@@ -3581,7 +3559,7 @@ function renderCmdProducts(){
         uiField('Quantité','<input type="number" min="1" inputmode="numeric" value="'+(p.qty||1)+'" oninput="updCmdProd('+p.id+',\'qty\',this.value);calcCmdTotal()"/>')+
         uiField('Prix de vente *','<input type="number" inputmode="numeric" id="cprod-prix-'+p.id+'" value="'+(p.prix||'')+'" placeholder="0" oninput="updCmdProd('+p.id+',\'prix\',this.value);calcCmdTotal()"/>')+
         uiField('Prix d\'achat','<input type="number" inputmode="numeric" id="cprod-cost-'+p.id+'" value="'+(p.cost||'')+'" placeholder="'+(qn?'À remplir':'0')+'" oninput="updCmdProd('+p.id+',\'cost\',this.value);calcCmdTotal()"/>','ui-field-intern')+
-      '</div><div class="ui-hint" id="cprod-hint-'+p.id+'"></div></div>';
+      '</div>'+cmdOffresHtml(p)+'<div class="ui-hint" id="cprod-hint-'+p.id+'"></div></div>';
   }).join('');
   calcCmdTotal();
 }
@@ -4962,6 +4940,7 @@ async function facturePrecommande(id){
     var p=snap.data();
     var vers=(p.versements||[]).reduce(function(a,v){return a+(v.montant||0);},0)+(p.acompte||0);
     var rest=Math.max(0,(p.prixTotal||0)-vers);
+    if(rest>0){showToast('La facture se fait quand le client a tout payé. Envoie plutôt la préfacture.','e');return;}
     var d=facBlankDraft();
     d.client=p.client||'';d.tel=p.tel||'';
     var l=facNewLine();l.name=cleanName(p.produit||'');l.price=p.prixTotal||0;d.lines=[l];
@@ -5154,8 +5133,8 @@ function handleEtat(el){
     'pre.new':'Nouvelle précommande','pre.product':'Produit','pre.model':'Modèle du téléphone *','pre.modelPh':'Ex : iPhone 16 Pro Max','pre.pricing':'Prix et acompte','pre.total':'Prix total *','pre.deposit':'Acompte initial','pre.depositNow':'Acompte versé','pre.restToPay':'Reste à payer',
     'pre.details':'Détails','pre.pickupDate':'Date de retrait prévue','pre.notePh':'Remarques…','pre.save':'Enregistrer la précommande','pre.saved':'Précommande enregistrée',
     'pre.recap':'Récapitulatif','pre.totalPrice':'Prix total','pre.totalPaid':'Total versé','pre.hist':'Historique des versements','pre.noVers':'Aucun versement enregistré','pre.initial':'Acompte initial','pre.versN':'Versement {n}',
-    'pre.addVers':'Ajouter un versement','pre.mode':'Mode de paiement','pre.noteOpt':'Note (facultatif)','pre.notePh2':'Ex : 2e versement','pre.saveVers':'Enregistrer le versement','pre.versSaved':'Versement de {m} enregistré','pre.err.amount':'Entre un montant valide','pre.over':'Ce montant dépasse le reste à payer. Continuer ?',
-    'pre.markRetire':'Marquer comme retirée','pre.confirmRetire':'Confirmer le retrait du téléphone ?','pre.retired':'Marquée comme retirée','pre.invoice':'Créer la facture','pre.receipt':'Reçu de précommande','pre.confirmDel':'Supprimer cette précommande définitivement ?','pre.deleted':'Précommande supprimée',
+    'pre.addVers':'Ajouter un versement','pre.mode':'Mode de paiement','pre.noteOpt':'Note (facultatif)','pre.notePh2':'Ex : 2e versement','pre.saveVers':'Enregistrer le versement','pre.versSaved':'Versement de {m} enregistré · envoie la préfacture','pre.err.amount':'Entre un montant valide','pre.over':'Ce montant dépasse le reste à payer. Continuer ?',
+    'pre.markRetire':'Marquer comme retirée','pre.confirmRetire':'Confirmer le retrait du téléphone ?','pre.retired':'Marquée comme retirée','pre.invoice':'Créer la facture','pre.receipt':'Dernière préfacture','pre.confirmDel':'Supprimer cette précommande définitivement ?','pre.deleted':'Précommande supprimée',
     'pre.step.cours':'Versements','pre.step.solde':'Soldée','pre.step.retire':'Retirée','pre.by':'par','pre.gone':'Cette précommande n\'existe plus',
     'sv.title':'SAV / Retours','sv.sub0':'Aucun retour pour le moment','sv.subN':'{n} dossier{s}','sv.subR':', dont {r} prêt{s2} à rendre','sv.search':'Client, appareil, IMEI…','sv.searchAria':'Rechercher un dossier SAV',
     'sv.f.all':'Tous','sv.f.depose':'Déposés','sv.f.rep':'En réparation','sv.f.pret':'Prêts','sv.f.rest':'Restitués',
@@ -5186,7 +5165,7 @@ function handleEtat(el){
     'pre.details':'Details','pre.pickupDate':'Planned pickup date','pre.notePh':'Remarks…','pre.save':'Save the pre-order','pre.saved':'Pre-order saved',
     'pre.recap':'Summary','pre.totalPrice':'Total price','pre.totalPaid':'Total paid','pre.hist':'Payment history','pre.noVers':'No payment recorded','pre.initial':'Initial deposit','pre.versN':'Payment {n}',
     'pre.addVers':'Add a payment','pre.mode':'Payment method','pre.noteOpt':'Note (optional)','pre.notePh2':'e.g. 2nd payment','pre.saveVers':'Save the payment','pre.versSaved':'Payment of {m} saved','pre.err.amount':'Enter a valid amount','pre.over':'This amount is more than what is left to pay. Continue?',
-    'pre.markRetire':'Mark as collected','pre.confirmRetire':'Confirm the phone was collected?','pre.retired':'Marked as collected','pre.invoice':'Create the invoice','pre.receipt':'Pre-order receipt','pre.confirmDel':'Delete this pre-order for good?','pre.deleted':'Pre-order deleted',
+    'pre.markRetire':'Mark as collected','pre.confirmRetire':'Confirm the phone was collected?','pre.retired':'Marked as collected','pre.invoice':'Create the invoice','pre.receipt':'Latest pro forma','pre.confirmDel':'Delete this pre-order for good?','pre.deleted':'Pre-order deleted',
     'pre.step.cours':'Payments','pre.step.solde':'Settled','pre.step.retire':'Collected','pre.by':'by','pre.gone':'This pre-order no longer exists',
     'sv.title':'Repairs / Returns','sv.sub0':'No repairs yet','sv.subN':'{n} case{s}','sv.subR':', {r} ready to hand back','sv.search':'Customer, device, IMEI…','sv.searchAria':'Search a repair case',
     'sv.f.all':'All','sv.f.depose':'Dropped off','sv.f.rep':'In repair','sv.f.pret':'Ready','sv.f.rest':'Handed back',
@@ -5437,9 +5416,10 @@ async function viewPrecommande(id){
      (p.dateRetrait?uiKV(t('pre.pickup'),esc(facDateFr(p.dateRetrait))):'')+(p.notes?uiKV(t('c.notes'),esc(p.notes)):'')+'</section>';
 
   var vlist='';
-  if(p.acompte>0)vlist+='<div class="ui-line"><span class="ui-line-main"><b>'+t('pre.initial')+'</b><span>'+esc(p.date||'')+'</span></span><span class="ui-line-side"><b class="num ui-pos">+'+v2Money(p.acompte)+'</b></span></div>';
+  var pfOff=p.acompte>0?1:0,pfBtn=function(k){return '<button type="button" class="pf-btn ui-press" onclick="recuPrecommande(\''+id+'\','+k+')">Préfacture</button>';};
+  if(p.acompte>0)vlist+='<div class="ui-line"><span class="ui-line-main"><b>'+t('pre.initial')+'</b><span>'+esc(p.date||'')+'</span></span><span class="ui-line-side"><b class="num ui-pos">+'+v2Money(p.acompte)+'</b>'+pfBtn(0)+'</span></div>';
   (p.versements||[]).forEach(function(v,k){
-    vlist+='<div class="ui-line"><span class="ui-line-main"><b>'+esc(v.note&&v.note!=='Versement'?v.note:facTx('pre.versN',{n:k+1}))+'</b><span>'+esc((v.date||'')+(v.mode?' · '+v.mode:''))+'</span></span><span class="ui-line-side"><b class="num ui-pos">+'+v2Money(v.montant)+'</b></span></div>';
+    vlist+='<div class="ui-line"><span class="ui-line-main"><b>'+esc(v.note&&v.note!=='Versement'?v.note:facTx('pre.versN',{n:k+1}))+'</b><span>'+esc((v.date||'')+(v.mode?' · '+v.mode:''))+'</span></span><span class="ui-line-side"><b class="num ui-pos">+'+v2Money(v.montant)+'</b>'+pfBtn(k+pfOff)+'</span></div>';
   });
   h+='<section class="ui-card ui-in" style="--i:'+(i++)+'"><h2>'+t('pre.hist')+'</h2>'+(vlist?'<div class="ui-lines">'+vlist+'</div>':'<p class="ui-muted">'+t('pre.noVers')+'</p>')+'</section>';
 
@@ -5451,7 +5431,7 @@ async function viewPrecommande(id){
        '<button type="button" class="ui-btn ui-btn-primary ui-press" id="vers-save" onclick="addVersement(\''+id+'\')">'+t('pre.saveVers')+'</button></section>';
   }
 
-  var acts='<button type="button" class="ui-btn ui-btn-turq ui-press" onclick="facturePrecommande(\''+id+'\')">'+FAC_ICO.receipt+t('pre.invoice')+'</button>'+
+  var acts=(c.rest<=0?'<button type="button" class="ui-btn ui-btn-turq ui-press" onclick="facturePrecommande(\''+id+'\')">'+FAC_ICO.receipt+t('pre.invoice')+'</button>':'')+
     '<button type="button" class="ui-btn ui-btn-wa ui-press" onclick="preWaClient(\''+id+'\')">'+UI_ICO.wa+t('c.wa')+'</button>'+
     '<button type="button" class="ui-btn ui-btn-ghost ui-press" onclick="recuPrecommande(\''+id+'\')">'+FAC_ICO.print+t('pre.receipt')+'</button>';
   if(can('suppr'))acts+='<button type="button" class="ui-btn ui-btn-danger ui-press" onclick="delPrecommande(\''+id+'\')">'+FAC_ICO.trash+t('c.del')+'</button>';
@@ -6109,6 +6089,18 @@ function prodBrand(p){
 function prodName(p){return cleanName(p.modele||p.nom||'')||'—';}
 function prodCap(s){return String(s||'').replace(/\s*GB/i,' Go').replace(/\s*TB/i,' To');}
 function prodSpec(p){return [p.stockage?prodCap(p.stockage):'',p.ram?prodCap(p.ram)+' RAM':''].filter(Boolean).join(' · ');}
+/* À l'ouverture (patron et admins) : les téléphones arrivés au seuil d'alerte. Gratuit, sans serveur ; la vraie notification push attend le forfait Blaze. */
+async function stockBasAlerte(){
+  if(!isAdmin)return;
+  try{
+    var seuil=prodAlert(),sn=await db.collection('produits').where('quantite','<=',seuil).get();
+    var l=sn.docs.map(function(d){var p=d.data();return [p.marque,p.modele||p.nom,p.stockage].filter(Boolean).join(' ')+' ('+(p.quantite||0)+')';});
+    if(!l.length)return;
+    var msg=l.length+' téléphone'+(l.length>1?'s':'')+' à '+seuil+' ou moins : '+l.slice(0,3).join(', ')+(l.length>3?'…':'');
+    showToast(msg,'e');
+    if(window.Notification&&Notification.permission==='granted')try{new Notification('Stock bas',{body:msg});}catch(e){}
+  }catch(e){}
+}
 function prodAlert(){var a=globalSettings.stockAlerte;return (a!=null&&a!=='')?(+a||0):2;}
 function prodState(p){var q=p.quantite||0;return q<=0?'out':(q<=prodAlert()?'low':'ok');}
 function prodDot(brand){var d=v2BrandDot(brand);return '<span class="h-dot" style="background:'+d[1]+'">'+esc(d[0]||String(brand||'?').charAt(0).toUpperCase())+'</span>';}
@@ -6119,6 +6111,7 @@ function renderProduits(){
   prodQuery='';prodFilter='';
   var mc=document.getElementById('main-content');
   var banner=(isAdmin&&supplierCatalog.length)?'<div class="ui-note pr-banner"><span>'+facTx('pr.catBanner',{n:supplierCatalog.length})+'</span><button type="button" class="ui-btn ui-btn-turq ui-press" onclick="importCatalogToProduits()">'+t('pr.catImport')+'</button></div>':'';
+  if(isBoss)banner+='<div class="ui-note pr-banner"><span>Catalogue BG-MARKET : remplace tous les produits par le fichier catalogue-appli.json (stock 5 par téléphone).</span><label class="ui-btn ui-btn-ghost ui-press" style="cursor:pointer">Importer le catalogue BG-MARKET<input type="file" accept=".json,application/json" style="display:none" onchange="bgCatFichier(this)"/></label></div>';
   mc.innerHTML='<div class="ui-page">'+lotHead(t('pr.title'),'prod-sub')+banner+lotSearch(t('pr.search'),t('pr.searchAria'),'filterProd')+
     '<div class="fo-stats" id="prod-stats"></div><div class="ui-seg" id="prod-seg" role="tablist"></div><div id="prod-list"><div class="ui-skel"></div><div class="ui-skel"></div><div class="ui-skel"></div></div></div>';
   loadProduits();
@@ -6278,6 +6271,48 @@ async function saveProd(id){
     hideOv();
     if(id){showToast(t('pr.updated'),'s');viewProd(id);}else{showToast(t('pr.saved'),'s');renderProduits();}
   }catch(e){hideOv();if(btn)btn.disabled=false;showToast(t('pr.err.act')+e.message,'e');}
+}
+/* Catalogue BG-MARKET (fichier catalogue-appli.json fait par catalogue.py) : remplace la liste Produits.
+   Une sauvegarde de l'ancienne liste est téléchargée avant tout effacement. */
+var BGCAT_STOCK=5;
+function bgCatLire(texte){
+  var d=JSON.parse(texte),l=(d&&d.telephones)||d;
+  if(!Array.isArray(l))throw new Error('fichier sans liste de téléphones');
+  var out=l.filter(function(x){return x&&String(x.marque||'').trim()&&String(x.modele||'').trim()&&+x.prixVente>0;}).map(function(x){
+    var qn=x.etat==='quasi-neuf';
+    return {marque:String(x.marque).trim(),modele:String(x.modele).trim()+(qn?' quasi-neuf':''),stockage:String(x.stockage||'').trim(),ram:String(x.ram||'').trim(),
+      prixVente:Math.round(+x.prixVente),prixAchat:Math.max(0,Math.round(+x.prixAchat||0)),etat:qn?'quasi-neuf':'neuf'};
+  });
+  if(!out.length)throw new Error('aucun téléphone valable dans le fichier');
+  return out;
+}
+function bgCatFichier(inp){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f||!isBoss)return;
+  var r=new FileReader();
+  r.onload=function(){var l;try{l=bgCatLire(String(r.result||''));}catch(e){showToast('Fichier illisible : '+e.message,'e');return;}bgCatImporter(l);};
+  r.readAsText(f);
+}
+async function bgCatImporter(liste){
+  showOv('…');
+  var anciens,prives={};
+  try{
+    anciens=(await db.collection('produits').get()).docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if(can('couts'))(await db.collection('produits_prive').get()).docs.forEach(function(d){prives[d.id]=d.data();});
+  }catch(e){hideOv();showToast('Lecture impossible : '+e.message,'e');return;}
+  hideOv();
+  if(!confirm(liste.length+' téléphones vont remplacer les '+anciens.length+' produits actuels (stock '+BGCAT_STOCK+' chacun).\nUne sauvegarde de l\'ancienne liste va être téléchargée d\'abord.\nContinuer ?'))return;
+  var sauve=JSON.stringify({date:new Date().toISOString(),produits:anciens,produits_prive:prives},null,1);
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sauve],{type:'application/json'}));a.download='sauvegarde-produits-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
+  showOv('…');
+  try{
+    var ops=[],TS=firebase.firestore.FieldValue.serverTimestamp();
+    anciens.forEach(function(p){ops.push(['del','produits',p.id]);if(prives[p.id])ops.push(['del','produits_prive',p.id]);});
+    liste.forEach(function(x){var ref=db.collection('produits').doc();
+      ops.push(['set','produits',ref.id,{marque:x.marque,modele:x.modele,nom:x.modele,stockage:x.stockage,ram:x.ram,prixVente:x.prixVente,quantite:BGCAT_STOCK,etat:x.etat,description:'',ts:TS}]);
+      if(can('couts')&&x.prixAchat)ops.push(['set','produits_prive',ref.id,{prixAchat:x.prixAchat}]);});
+    for(var i=0;i<ops.length;i+=400){var b=db.batch();ops.slice(i,i+400).forEach(function(o){var ref=db.collection(o[1]).doc(o[2]);if(o[0]==='del')b.delete(ref);else b.set(ref,o[3]);});await b.commit();}
+    hideOv();showToast(liste.length+' téléphones importés','s');renderProduits();
+  }catch(e){hideOv();showToast('Import arrêté : '+e.message+'. La sauvegarde téléchargée contient l\'ancienne liste.','e');renderProduits();}
 }
 /* Import du catalogue fournisseur : la marque est reconnue d'après le nom (plus de marque « Catalogue ») */
 async function importCatalogToProduits(){
@@ -7366,7 +7401,7 @@ function cfSection(fid){
     '<div id="cf-add" style="display:none;margin-top:12px">'+uiField('Téléphone','<input type="text" id="cf-add-nom" placeholder="Samsung Galaxy A15 128 Go"/>')+uiField('Prix d\'achat (F CFA)','<input type="text" id="cf-add-prix" inputmode="numeric" placeholder="85000"/>')+
     '<button type="button" class="ui-btn ui-btn-primary ui-press" onclick="cfAddManual()">Enregistrer</button></div></section>';
 }
-async function cfLoad(fid,f){
+async function cfLoad(fid,f){CF_ALL=null;
   CF.fid=fid;CF.fnom=(f&&f.nom)||'';
   if(!can('couts'))return;
   var body=document.getElementById('cf-body');if(!body)return;
@@ -7424,6 +7459,7 @@ function cfOpenImport(fid){
     '<section class="ui-card"><h2>Liste de prix</h2><p class="ui-muted">Une ligne par téléphone : « Samsung Galaxy A15 128 Go ; 85000 », ou colle la liste reçue par WhatsApp. Fichiers .csv ou .txt acceptés.</p>'+
     '<textarea id="cf-txt" style="min-height:160px" placeholder="Samsung A15 128Go - 85000&#10;Tecno Spark 20 | 128Go | 72 000 F"></textarea>'+
     '<input type="file" id="cf-file" accept=".csv,.txt,text/plain,text/csv" onchange="cfReadFile(this)" style="margin-top:8px"/>'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px;cursor:pointer"><input type="checkbox" id="cf-rempl" style="margin-top:3px"/><span><b>Remplacer toute la liste</b><br><span class="ui-muted" style="font-size:12px">Les téléphones de ce fournisseur absents de la nouvelle liste sont retirés.</span></span></label>'+
     '<button type="button" class="ui-btn ui-btn-primary ui-press" style="margin-top:12px" onclick="cfAnalyze()">Analyser</button></section>'+
     '<div id="cf-preview">'+cfHistHtml()+'</div></div>';
   cfHistFetch();
@@ -7507,16 +7543,55 @@ function cfRenderPreview(){
     '<button type="button" class="ui-btn ui-btn-primary ui-btn-lg ui-press" onclick="cfSaveImport()"'+(nb+plan.confirmer.length?'':' disabled style="opacity:.5"')+'>Enregistrer ('+nb+' prix'+(plan.confirmer.length?' + '+plan.confirmer.length+' confirmés':'')+')</button>'+
     cfHistHtml();
 }
+/* « Remplacer toute la liste » : les anciennes lignes du fournisseur que le nouvel import ne garde pas */
+function cfARetirer(items,garde){return (items||[]).map(function(x){return x.id;}).filter(function(id){return id&&!garde[id];});}
+/* Commande : prix de chaque fournisseur pour le téléphone choisi (même rapprochement que l'onglet Comparer) */
+var CF_ALL=null;
+async function cfAllLoad(){if(!can('couts'))return [];if(!CF_ALL){var sn=await db.collection('catalogue_fournisseurs').get();CF_ALL=sn.docs.map(cfDocToItem);}return CF_ALL;}
+function cfOffresPour(entries,p){
+  var qn=/quasi|kazi|casi/i.test(p.modele||p.nom||'')||p.etat==='quasi-neuf';
+  entries=(entries||[]).filter(function(e){return qn?/quasi|kazi|casi/.test(e.etat||''):(!e.etat||e.etat==='neuf'||e.etat==='scelle');});
+  var sansRam=function(x){return x!=='ram';},t=cfTokens(cfSansEtat([p.marque,p.modele||p.nom,p.stockage,p.ram].filter(Boolean).join(' '))).filter(sansRam),full=cfSet(t),strong=cfSet(t.filter(function(x){return !cfWeak(x);}));
+  var ex=[],ap=[];
+  (entries||[]).forEach(function(e){var k=String(cfItemKey(cfSansEtat(e.nom||''),'')||'').split(' ').filter(Boolean).filter(sansRam);if(cfSet(k)===full)ex.push(e);else if(cfSet(k.filter(function(x){return !cfWeak(x);}))===strong)ap.push(e);});
+  return (ex.length?ex:ap).filter(function(e){return e.prixAchat>0;}).map(function(e){return {fid:e.fournisseurId,nom:e.fournisseurNom||'',prix:e.prixAchat,etat:e.etat||'',majMs:e.majMs||0};}).sort(function(a,b){return a.prix-b.prix;});
+}
+async function cmdChargeOffres(it,pr){
+  if(!can('couts'))return;
+  try{it.offres=cfOffresPour(await cfAllLoad(),pr);}catch(e){it.offres=[];}
+  renderCmdProducts();
+}
+function cmdPickFourn(id,k){
+  var p=cmdProducts.find(function(x){return x.id===id;}),o=p&&p.offres&&p.offres[k];if(!o)return;
+  p.cost=o.prix;p.fid=o.fid;
+  var sel=document.getElementById('fc-fourn-id');
+  if(sel&&!sel.value)for(var i=0;i<sel.options.length;i++)if(sel.options[i].value===o.fid){sel.selectedIndex=i;break;}
+  renderCmdProducts();
+}
+function cmdOffresHtml(p){
+  if(!p.pid||!can('couts'))return '';
+  if(!p.offres)return '<div class="ui-hint">Prix des fournisseurs…</div>';
+  if(!p.offres.length)return '<div class="ui-hint">Aucun fournisseur n\'a ce téléphone dans sa liste : tape le prix d\'achat.</div>';
+  var now=Date.now();
+  return '<div class="cmd-fo"><span class="ui-hint">Choisis le fournisseur :</span>'+p.offres.map(function(o,k){
+    var vieux=!o.majMs||now-o.majMs>CF.staleDays*86400000;
+    return '<button type="button" class="cmd-fo-btn ui-press'+(p.fid===o.fid&&p.cost===o.prix?' on':'')+'" onclick="cmdPickFourn('+p.id+','+k+')"><b>'+esc(o.nom||'Fournisseur')+'</b><span class="num">'+v2Money(o.prix)+'</span>'+(o.etat?'<small>'+esc(CF_ETAT_LIB[o.etat]||o.etat)+'</small>':'')+(vieux?'<small class="ui-neg">prix ancien</small>':'')+'</button>';
+  }).join('')+'</div>';
+}
 function cfToggle(kind,i,on){var x=CF.plan&&CF.plan[kind]&&CF.plan[kind][i];if(!x)return;x.skip=!on;var y=window.scrollY;cfRenderPreview();window.scrollTo(0,y);}
 async function cfSaveImport(){
   if(!CF.plan||!can('couts'))return;
   var full=CF.plan,keep=function(x){return !x.skip;};
   var plan={creer:full.creer.filter(keep),modifier:full.modifier.filter(keep),confirmer:full.confirmer,doublons:[],conflits:[]};
+  var garde={};plan.creer.concat(plan.modifier,plan.confirmer).forEach(function(x){garde[x.id]=1;});
+  var retirer=(document.getElementById('cf-rempl')||{}).checked?cfARetirer(CF.items,garde):[];
+  if(retirer.length&&!confirm(retirer.length+' ancien(s) téléphone(s) de ce fournisseur vont être retirés de sa liste. Continuer ?'))return;
   if(plan.modifier.length&&!confirm(plan.modifier.length+' prix existant(s) vont être remplacés (l\'ancien prix est conservé dans la fiche). Continuer ?'))return;
   CF.plan=null;
   showOv('…');
   try{
     await cfCommit(CF.fid,CF.fnom,plan,'import');
+    for(var r=0;r<retirer.length;r+=400){var rb=db.batch();retirer.slice(r,r+400).forEach(function(id){rb.delete(db.collection('catalogue_fournisseurs').doc(id));});await rb.commit();}
     cfHistSave({fid:CF.fid,at:CF.histAt||Date.now(),texte:(CF.texte||'').slice(0,60000),resume:cfResume(full,CF.an||{aVerifier:[],sansPrix:[]}),enregistre:true});
     hideOv();showToast('Catalogue mis à jour','s');viewFourn(CF.fid);
   }
@@ -7646,8 +7721,8 @@ function ordpPick(kind,id,prodId){
     var s=/(\d+)\s*(go|gb|to|tb)/i.exec(pr.stockage||'');if(s)it.stockage=normCap(s[1],s[2]);
     var r=/(\d+)\s*(go|gb)/i.exec(pr.ram||'');if(r)it.ram=r[1]+'GB';
     if(pr.prixVente)it.prix=pr.prixVente;
-    it.cost=0;it.catCost=0;
-    renderCmdProducts();
+    it.cost=0;it.catCost=0;it.fid='';it.offres=null;
+    renderCmdProducts();cmdChargeOffres(it,pr);
   }else{
     if(pr.prixVente)it.price=pr.prixVente;
     it.cost=0;

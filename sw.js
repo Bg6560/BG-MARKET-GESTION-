@@ -5,7 +5,7 @@
 //
 // IMPORTANT : a chaque fois que tu publies une nouvelle version de l'appli,
 // change le numero ci-dessous pour forcer tout le monde a recuperer la derniere version.
-const CACHE_NAME = 'bgm-gestion-v7';
+const CACHE_NAME = 'bgm-gestion-v8';
 
 const SHELL = ['./', './index.html'];
 const PRECACHE_URLS = [
