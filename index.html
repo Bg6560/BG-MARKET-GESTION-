@@ -2106,6 +2106,7 @@ input[type="checkbox"],input[type="radio"]{-webkit-appearance:auto!important;app
       <button type="button" class="v2-module" onclick="goTab('produits')"><span class="v2-ico c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>Produits</button>
       <button type="button" class="v2-module" onclick="goTab('sav')"><span class="v2-ico c-warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></span>SAV</button>
       <button type="button" class="v2-module" data-admin onclick="goTab('fournisseurs')"><span class="v2-ico c-turq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12M9 21v-6h6v6"/></svg></span>Fournisseurs</button>
+      <button type="button" class="v2-module" data-boss onclick="goTab('site')"><span class="v2-ico c-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>Site web</button>
       <button type="button" class="v2-module" data-boss onclick="goTab('equipe')"><span class="v2-ico c-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Équipe</button>
       <button type="button" class="v2-module" onclick="goTab('historique')"><span class="v2-ico c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>Historique</button>
       <button type="button" class="v2-module" onclick="goTab('parametres')"><i class="rl-dot" id="rl-dot-mod" hidden></i><span class="v2-ico c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span>Réglages</button>
@@ -2375,7 +2376,7 @@ function toggleSidebar(){document.getElementById('sidebar').classList.toggle('op
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sov').classList.remove('show');}
 function applyTheme(t){document.documentElement.setAttribute('data-theme',t);const _m=document.querySelector('meta[name="theme-color"]');if(_m)_m.setAttribute('content',t==='light'?'#F3F6F8':'#0B0F14');currentTheme=t;localStorage.setItem('bg_theme',t);}
 function toggleTheme(){applyTheme(currentTheme==='dark'?'light':'dark');}
-function goTab(name){activeTab=name;v2Nav(name);document.querySelectorAll('.nitem').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));closeSidebar();if(name==='commandes')clearNotifBadge();document.getElementById('main-content').innerHTML='<div class="spinner"></div>';({dashboard:renderDashboard,commandes:renderCommandes,precommandes:renderPrecommandes,factures:renderFactures,clients:renderClients,produits:renderProduits,sav:renderSAV,fournisseurs:renderFournisseurs,equipe:renderEquipe,historique:renderHistorique,parametres:renderParametres})[name]?.();}
+function goTab(name){activeTab=name;v2Nav(name);document.querySelectorAll('.nitem').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));closeSidebar();if(name==='commandes')clearNotifBadge();document.getElementById('main-content').innerHTML='<div class="spinner"></div>';({dashboard:renderDashboard,commandes:renderCommandes,precommandes:renderPrecommandes,factures:renderFactures,clients:renderClients,produits:renderProduits,sav:renderSAV,fournisseurs:renderFournisseurs,equipe:renderEquipe,historique:renderHistorique,parametres:renderParametres,site:function(){renderSiteWeb();}})[name]?.();}
 // ===== V2 : écran de connexion =====
 function authErrText(e){
   const c=(e&&e.code)||'';
@@ -6775,7 +6776,7 @@ function dskNavItems(){
     {sec:'Stock et achats'},{tab:'produits',l:'Produits',i:'phone'},{tab:'sav',l:'SAV et retours',i:'wrench'}];
   if(isAdmin)it.push({tab:'fournisseurs',l:'Fournisseurs',i:'building'}); /* prix, marges, comparaison et importation : onglets et fiches de Fournisseurs */
   it.push({sec:'Gestion'});
-  if(isBoss)it.push({tab:'equipe',l:'Équipe',i:'users',b:'equipe'});
+  if(isBoss)it.push({tab:'equipe',l:'Équipe',i:'users',b:'equipe'},{tab:'site',l:'Site web',i:'globe'});
   /* rapports mensuels : onglet de l'Historique */
   it.push({tab:'historique',l:isAdmin?'Historique':'Mon historique',i:'history'},{tab:'parametres',l:'Réglages',i:'sliders'});
   return it;
@@ -8209,4 +8210,6 @@ function waSettingsHtml(){
     '<p class="ui-note">'+(and?'Choix gardé sur cet appareil. Les numéros des fournisseurs et les messages préparés ne changent pas.'
       :'Sur cet appareil (ordinateur, iPhone), le navigateur ne permet pas d\'imposer WhatsApp Business : le lien WhatsApp habituel est utilisé et c\'est le système qui choisit l\'application.')+'</p></section>';
 }
-</script></body></html>
+</script>
+<script src="site-web.js?v=1"></script><!-- changer v à chaque modification de site-web.js -->
+</body></html>

@@ -183,6 +183,15 @@ describe('Équipe : approbation par le patron', () => {
 
 describe('Service worker', () => {
   it('la version du cache a été incrémentée', () => {
-    assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /CACHE_NAME = 'bgm-gestion-v8'/);
+    assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /CACHE_NAME = 'bgm-gestion-v9'/);
+  });
+  it('la partie Site web est préchargée, chargée par la page et réservée au patron', () => {
+    const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.match(sw, /'\.\/site-web\.js\?v=\d+'/);
+    assert.match(page, /<script src="site-web\.js\?v=(\d+)"><\/script>/);
+    assert.equal(page.match(/site-web\.js\?v=(\d+)/)[1], sw.match(/site-web\.js\?v=(\d+)/)[1], 'même version dans la page et le cache');
+    assert.match(page, /if\(isBoss\)it\.push\([^)]*\{tab:'site'/);
+    assert.match(page, /class="v2-module" data-boss onclick="goTab\('site'\)"/);
+    assert.match(readFileSync(new URL('../site-web.js', import.meta.url), 'utf8'), /if\(!isBoss\)\{mc\.innerHTML=/);
   });
 });

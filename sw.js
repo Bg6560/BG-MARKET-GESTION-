@@ -5,9 +5,9 @@
 //
 // IMPORTANT : a chaque fois que tu publies une nouvelle version de l'appli,
 // change le numero ci-dessous pour forcer tout le monde a recuperer la derniere version.
-const CACHE_NAME = 'bgm-gestion-v8';
+const CACHE_NAME = 'bgm-gestion-v9';
 
-const SHELL = ['./', './index.html'];
+const SHELL = ['./', './index.html', './site-web.js?v=1'];
 const PRECACHE_URLS = [
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js',
