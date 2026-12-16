@@ -914,7 +914,7 @@ body.v2-sheet-create #v2SheetCreate,body.v2-sheet-more #v2SheetMore,body.v2-shee
 .ui-btn.is-locked{opacity:.6}
 .ui-btn.is-locked svg{width:18px;height:18px}
 .ui-btn svg{width:19px;height:19px;flex-shrink:0}
-.ui-card .ui-btn+.ui-btn{margin-top:8px}
+.ui-card .ui-btn+.ui-btn{margin-top:8px}.ui-card .ui-btn+.ui-field{margin-top:14px}.ui-segctl .n{margin-left:5px;opacity:.7}
 
 /* Feuille « Envoyer au fournisseur » */
 .fs-ov{position:fixed;inset:0;z-index:5000;display:flex;align-items:flex-end;justify-content:center;visibility:hidden;pointer-events:none;transition:visibility 0s .3s}
@@ -3088,7 +3088,8 @@ async function saveCmd(){
     if(fOpt)cb.set(db.collection('commandes_fourn').doc(cref.id),{uid:currentUser.uid,ts:TS,fournisseurId:fsel.value,fournisseurNom:fOpt.text,fournisseurWa:fOpt.dataset.wa||''});
     await cb.commit();
     try{var ec=await cliBaseQuery().where('tel','==',tel).limit(1).get();if(ec.empty){await db.collection('clients').add({nom:nom,tel:tel,whatsapp:tel,adresse:data.adresse,notes:'',uid:currentUser.uid,ts:firebase.firestore.FieldValue.serverTimestamp()});}}catch(ce){}
-    hideOv();showToast('Commande enregistree ('+data.nbArticles+' telephone'+(data.nbArticles>1?'s':'')+') !','s');renderCommandes();
+    hideOv();showToast('Commande enregistree ('+data.nbArticles+' telephone'+(data.nbArticles>1?'s':'')+') !','s');
+    var apres=cmdApres;cmdApres=null;renderCommandes();if(apres)apres(cref.id);
   }catch(e){hideOv();showToast('Erreur: '+e.message,'e');}
 }
 
@@ -3501,8 +3502,9 @@ function renderCmdProduitsView(list){
   }).join('')+'</div>';
 }
 
+var cmdApres=null; /* suite à faire après l'enregistrement (commande venue du site) */
 function openNvCmd(){
-  expOn=false;payMode='';etatCmd='neuf';
+  cmdApres=null;expOn=false;payMode='';etatCmd='neuf';
   cmdProducts=[newCmdProduct()];ordpLoad(true);
   var pays=['A la livraison','Orange Money','MTN Money','Wave','Moov Money'];
   var mc=document.getElementById('main-content');
@@ -5020,7 +5022,7 @@ function facSupEnsure(){
   var ov=document.getElementById('fs-ov');if(ov)return ov;
   ov=document.createElement('div');ov.id='fs-ov';ov.className='fs-ov';
   ov.innerHTML='<div class="fs-bg" onclick="facCloseSheet()"></div><div class="fs-sheet" role="dialog" aria-modal="true" aria-labelledby="fs-title"><div class="fs-grab"></div><div id="fs-body"></div></div>';
-  document.body.appendChild(ov);return ov;
+  (document.getElementById('app-page')||document.body).appendChild(ov);return ov;
 }
 function facCloseSheet(){var ov=document.getElementById('fs-ov');if(ov)ov.classList.remove('on');supCtx=null;}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')facCloseSheet();});
@@ -8211,5 +8213,5 @@ function waSettingsHtml(){
       :'Sur cet appareil (ordinateur, iPhone), le navigateur ne permet pas d\'imposer WhatsApp Business : le lien WhatsApp habituel est utilisé et c\'est le système qui choisit l\'application.')+'</p></section>';
 }
 </script>
-<script src="site-web.js?v=1"></script><!-- changer v à chaque modification de site-web.js -->
+<script src="site-web.js?v=2"></script><!-- changer v à chaque modification de site-web.js -->
 </body></html>

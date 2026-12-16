@@ -183,7 +183,7 @@ describe('Équipe : approbation par le patron', () => {
 
 describe('Service worker', () => {
   it('la version du cache a été incrémentée', () => {
-    assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /CACHE_NAME = 'bgm-gestion-v9'/);
+    assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /CACHE_NAME = 'bgm-gestion-v10'/);
   });
   it('la partie Site web est préchargée, chargée par la page et réservée au patron', () => {
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

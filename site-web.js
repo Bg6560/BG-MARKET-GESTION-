@@ -3,7 +3,7 @@
    (gardée sur ce téléphone) puis partent en UNE publication = une seule mise en ligne Netlify.
    Prix, stock, visibilité, promos, avis, vidéos et page d'accueil : tout passe par cette liste. */
 var SW_SITE='https://bgmarket.ci',SW_API=SW_SITE+'/.netlify/functions/';
-var SW={d:null,ap:{},loc:{},att:{},vue:'accueil',arg:null,cat:'smartphones',q:'',f:'tous',per:7,fc:'tous',tr:null,st:null,brouillon:null};
+var SW={d:null,ap:{},loc:{},att:{},vue:'accueil',arg:null,cat:'smartphones',q:'',f:'tous',per:7,fc:'attente',tr:null,st:null,brouillon:null};
 try{SW.att=JSON.parse(localStorage.getItem('bgm_site_att')||'{}');}catch(e){SW.att={};}
 var SW_EMPL=[['vedettes','Accueil · vedettes en vidéo'],['comment_commander','Comment commander'],['fiche_produit','Fiche du téléphone'],['presentation','Présentation BG-MARKET'],['promotions','Promotions']];
 var SW_ETATS=[['neuf_scelle','Neuf scellé'],['neuf','Neuf'],['quasi_neuf','Quasi neuf'],['','Non précisé']];
@@ -128,7 +128,7 @@ if(typeof DSK_ICO==='object'&&!DSK_ICO.globe)DSK_ICO.globe=SW_ICO.globe;
 /* ---------- tableau de bord du site ---------- */
 function swAccueil(mc){
   var d=SW.d,n=swNbAtt(),i=0,promos=d.promotions.filter(swPromoActive).length,caches=d.produits.filter(function(p){return !swVisible(p);}).length;
-  var tuiles=[['commandes','Commandes du site','Valider les ventes',SW_ICO.cart,'c-orange'],['stats','Statistiques','Visiteurs et clics',SW_ICO.chart,'c-turq'],
+  var tuiles=[['commandes','Commandes du site','Vendre, annuler, commander',SW_ICO.cart,'c-orange'],['stats','Statistiques','Visiteurs et clics',SW_ICO.chart,'c-turq'],
     ['produits','Produits',d.produits.length+' fiches',UI_ICO.phone,'c-blue'],['promos','Promotions',promos+' en cours',SW_ICO.tag,'c-orange'],
     ['page','Page d\'accueil','Vedettes, bannières',SW_ICO.home,'c-violet'],['videos','Vidéos',d.videos.length+' vidéos',SW_ICO.play,'c-turq'],
     ['avis','Avis clients',d.avis.length+' avis',SW_ICO.star,'c-warn'],['publier','Publier',n?n+' en attente':'Rien en attente',SW_ICO.up,'c-ok']];
@@ -164,35 +164,113 @@ function swStats(mc){
 
 /* ---------- commandes du site ---------- */
 function swCommandes(mc){
-  mc.innerHTML='<div class="ui-page">'+swHead('Commandes du site','Bons envoyés sur WhatsApp depuis bgmarket.ci. « Vendu » retire la pièce du stock du site.','swGo(\'accueil\')')+
+  mc.innerHTML='<div class="ui-page">'+swHead('Commandes','Reçues depuis bgmarket.ci. Téléphone indisponible ? Annule la commande.','swGo(\'accueil\')')+
     '<div class="ui-segctl" id="sw-fc" style="margin-bottom:14px"></div><div id="sw-cmds"><div class="ui-skel"></div><div class="ui-skel"></div></div></div>';
-  Promise.all([SW.tr&&SW.tr.n>=30?SW.tr:swReq('trafic?jours=30').then(function(t){t.n=30;SW.tr=t;return t;}),swReq('stock')]).then(function(r){SW.st=r[1];swCmdList(r[0].commandes);})
+  Promise.all([swReq('trafic?jours=30').then(function(t){t.n=30;SW.tr=t;return t;}),swReq('stock')]).then(function(r){SW.st=r[1];swCmdList(r[0].commandes);})
     .catch(function(e){var el=document.getElementById('sw-cmds');if(el)el.innerHTML=lotErr(e,'swGo(\'commandes\')');});
 }
+function swEtatCmd(ref){var s=SW.st||{};return (s.valides||{})[ref]?'vendu':(s.annulees||{})[ref]?'annulee':'attente';}
 function swCmdList(cmds){
-  var el=document.getElementById('sw-cmds');if(!el)return;var val=(SW.st&&SW.st.valides)||{};
-  var fs=[['tous','Toutes'],['attente','À valider'],['vendu','Vendues']],m=function(c,f){return f==='tous'||(f==='vendu')===!!val[c.ref];};
+  var el=document.getElementById('sw-cmds');if(!el)return;
+  var fs=[['attente','À traiter'],['vendu','Vendues'],['annulee','Annulées']],m=function(c,f){return f===swEtatCmd(c.ref);};
+  SW._cmds=cmds;
   lotSeg(document.getElementById('sw-fc'),fs,SW.fc,'swFc',cmds,m);
   var l=cmds.filter(function(c){return m(c,SW.fc);});
   if(!l.length){el.innerHTML=lotEmpty(SW_ICO.cart,'Aucune commande ici','Les bons de commande du site apparaissent ici.');return;}
-  el.innerHTML=l.map(function(c,i){var v=!!val[c.ref];
-    return '<section class="ui-card ui-in" style="--i:'+Math.min(i,12)+'"><div class="sw-ct"><h2>'+esc(c.ref)+'</h2>'+swTag(v?'Vendu':'À valider',v?'c-ok':'c-orange')+'</div>'+
+  el.innerHTML=l.map(function(c,i){var e=swEtatCmd(c.ref),r='\''+esc(c.ref)+'\'';
+    return '<section class="ui-card ui-in" data-ref="'+esc(c.ref)+'" style="--i:'+Math.min(i,12)+'"><div class="sw-ct"><h2>'+esc(c.ref)+'</h2>'+swTag({vendu:'Vendu',annulee:'Annulée',attente:'À traiter'}[e],{vendu:'c-ok',annulee:'p-other',attente:'c-orange'}[e])+'</div>'+
       '<p class="ui-muted">'+new Date(c.h).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+(c.zone?' · '+esc(c.zone):'')+'</p>'+
-      c.art.map(function(a){return '<div class="sw-line"><span>'+a.qte+' × '+esc(a.nom)+'</span><b>'+swF(a.prix*a.qte||0)+'</b></div>';}).join('')+
+      c.art.map(function(a){return '<div class="sw-line"><span>'+a.qte+' × '+esc([a.nom,a.cap,a.coul].filter(Boolean).join(' · '))+'</span><b>'+swF(a.prix*a.qte||0)+'</b></div>';}).join('')+
       '<div class="sw-line sw-tot"><span>Total</span><b>'+swF(c.total)+'</b></div>'+
-      (v?'<button type="button" class="ui-btn ui-btn-ghost ui-press" onclick="swVendu(\''+esc(c.ref)+'\',false,this)">Annuler la vente</button>'
-        :'<button type="button" class="ui-btn ui-btn-primary ui-press" onclick="swVendu(\''+esc(c.ref)+'\',true,this)">Vendu</button>')+'</section>';}).join('');
-  SW._cmds=cmds;
+      (e==='annulee'?'<button type="button" class="ui-btn ui-btn-ghost ui-press" onclick="swCmdFaire('+r+',\'rouvrir\',this)">Remettre à traiter</button>'
+        :swBoutonFiche(c.ref)+(e==='vendu'?swAvisHtml(c.ref)+'<button type="button" class="ui-btn ui-btn-ghost ui-press" onclick="swCmdFaire('+r+',\'annuler\',this)">Annuler la vente</button>'
+        :'<div class="ui-btns2"><button type="button" class="ui-btn ui-btn-ghost ui-press" onclick="swCmdFaire('+r+',\'refuser\',this)">Annuler la commande</button><button type="button" class="ui-btn ui-btn-primary ui-press" onclick="swCmdFaire('+r+',\'valider\',this)">Vendu</button></div>'))+'</section>';}).join('');
 }
 function swFc(f){SW.fc=f;swCmdList(SW._cmds||[]);}
-function swVendu(ref,oui,b){
+/* valider = vendu · annuler = annuler une vente · refuser = commande annulée (téléphone indisponible) · rouvrir = la remettre à traiter */
+function swCmdFaire(ref,action,b){
   var c=(SW._cmds||[]).find(function(x){return x.ref===ref;});if(!c)return;
-  if(!oui&&!confirm('Annuler la vente '+ref+' ? La pièce revient dans le stock du site.'))return;
+  var q={annuler:'Annuler la vente '+ref+' ? La pièce revient dans le stock du site.',refuser:'Annuler la commande '+ref+' ? Elle quitte la liste « À traiter ». Le stock du site ne change pas.'}[action];
+  if(q&&!confirm(q))return;
   b.disabled=true;
-  swReq('stock',{method:'POST',body:JSON.stringify({action:oui?'valider':'annuler',ref:ref,art:c.art.map(function(a){return {nom:a.nom,qte:a.qte};})})})
-    .then(function(r){SW.st.valides=SW.st.valides||{};if(oui)SW.st.valides[ref]=1;else delete SW.st.valides[ref];
-      showToast(oui?(r.inconnus&&r.inconnus.length?'Vendu. Article non reconnu dans le stock : '+r.inconnus.join(', '):'Vendu : stock du site mis à jour'):'Vente annulée',oui&&r.inconnus&&r.inconnus.length?'w':'s');swCmdList(SW._cmds);})
+  swReq('stock',{method:'POST',body:JSON.stringify({action:action,ref:ref,art:c.art.map(function(a){return {nom:a.nom,qte:a.qte};})})})
+    .then(function(r){return swReq('stock').then(function(st){
+      SW.st=st;var inc=r.inconnus&&r.inconnus.length;
+      showToast(inc?'Vendu. Article non reconnu dans le stock : '+r.inconnus.join(', '):{valider:'Vendu : stock du site mis à jour',annuler:'Vente annulée',refuser:'Commande annulée',rouvrir:'Commande remise à traiter'}[action],inc?'w':'s');swCmdList(SW._cmds);});})
     .catch(function(e){b.disabled=false;showToast(e.message,'e');});
+}
+
+/* Demande d'avis après une vente : message WhatsApp avec le lien de la fiche. Le numéro n'est enregistré nulle part. */
+function swLocal(cle){try{return JSON.parse(localStorage.getItem(cle)||'{}')||{};}catch(e){return {};}}
+function swLocalMettre(cle,ref,v){var o=swLocal(cle);o[ref]=v;localStorage.setItem(cle,JSON.stringify(o));}
+function swAchetes(ref){var s=SW.st||{};return (((s.valides||{})[ref]||{}).art||[]).map(function(a){return (s.pages||{})[a.id];}).filter(function(p){return p&&p.url;});}
+function swAvisHtml(ref){
+  if(!swAchetes(ref).length)return '';
+  return swField('Numéro du client (dans sa commande WhatsApp)','<input id="sw-tel-'+esc(ref)+'" type="tel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00">')+
+    '<button type="button" class="ui-btn ui-btn-wa ui-press" onclick="swDemanderAvis(\''+esc(ref)+'\',this)">'+UI_ICO.wa+(swLocal('bgm_site_avis')[ref]?'Redemander un avis':'Demander un avis')+'</button>';
+}
+function swAvisMsg(l){
+  var un=l.length===1;
+  return 'Bonjour 😊 C\'est BG-MARKET. Merci encore pour votre confiance !\n\n'+(un?'Alors, votre '+l[0].nom+', il vous plaît ?':'Alors, vos achats vous plaisent ?')+' Et notre accueil, la livraison, ça s\'est bien passé ?\n\nRacontez-nous ici, ça prend une minute :\n'+
+    l.map(function(p){return (un?'':p.nom+' : ')+SW_SITE+p.url+'#donner-avis';}).join('\n')+'\n\nContent ou pas, dites-nous tout : votre avis nous aide à mieux vous servir 🙏';
+}
+function swDemanderAvis(ref,b){
+  var brut=swV('sw-tel-'+ref),num=facWaNum(brut);
+  if(brut&&!/^225\d{10}$/.test(num)){showToast('Le numéro doit avoir 10 chiffres','e');return;}
+  swLocalMettre('bgm_site_avis',ref,1);b.lastChild.textContent='Redemander un avis';
+  waSupplier(num,swAvisMsg(swAchetes(ref)));
+}
+
+/* Commande du site → fiche de commande de l'appli, déjà remplie, puis envoi au fournisseur.
+   Le site n'enregistre ni le nom ni le numéro du client : ils viennent du message WhatsApp, collé ici. */
+function swBoutonFiche(ref){
+  var id=swLocal('bgm_site_fiches')[ref];
+  return id?'<button type="button" class="ui-btn ui-btn-turq ui-press" onclick="goTab(\'commandes\');viewCmd(\''+esc(id)+'\')">Voir la fiche fournisseur</button>'
+    :'<button type="button" class="ui-btn ui-btn-turq ui-press" onclick="swFicheCmd(\''+esc(ref)+'\')">Remplir la fiche fournisseur</button>';
+}
+function swFicheCmd(ref){
+  var ov=facSupEnsure();
+  document.getElementById('fs-body').innerHTML='<h3 id="fs-title">Fiche fournisseur · '+esc(ref)+'</h3><p class="fs-sub">Colle le message WhatsApp du client : son nom, son numéro et son adresse se remplissent tout seuls. Les téléphones et les prix viennent du site.</p>'+
+    swField('Message du client (facultatif)','<textarea id="sw-msg" rows="6" placeholder="Bonjour BG-MARKET, voici ma commande…"></textarea>')+
+    '<button type="button" class="ui-btn ui-btn-primary ui-press" onclick="swFicheRemplir(\''+esc(ref)+'\')">Remplir la fiche</button>'+
+    '<button type="button" class="ui-btn ui-btn-ghost ui-press" style="margin-top:8px" onclick="facCloseSheet()">Fermer</button>';
+  ov.classList.add('on');
+}
+function swLireMessage(txt){
+  var l=function(k){var m=new RegExp('^[\\s*]*'+k+'\\s*:\\s*(.+)$','mi').exec(txt||'');return m?m[1].replace(/\*/g,'').trim():'';};
+  var r=/BGM-\d{4}-\d{4}(-\d{3})?/.exec(txt||'');
+  return {ref:r?r[0]:'',nom:l('Nom'),tel:l('T[ée]l[ée]phone'),zone:l('Livraison'),adresse:l('Adresse'),note:l('Pr[ée]cision')};
+}
+/* Produit de l'appli qui correspond exactement à l'article du site ; rien si plusieurs sont possibles */
+function swTrouver(nom,stockage,ram,liste){
+  var cle=function(s){return cfTokens(s);},fort=function(t){return cfSet(t.filter(function(x){return !cfWeak(x);}));},n=cle(nom);
+  var ok=(liste||[]).filter(function(p){return fort(cle(p.marque+' '+p.modele))===fort(n)&&cfNorm(p.stockage)===cfNorm(stockage)&&(!ram||!p.ram||cfNorm(p.ram).replace(/ ?ram/,'')===cfNorm(ram));});
+  if(ok.length>1){var ex=ok.filter(function(p){return cfSet(cle(p.marque+' '+p.modele))===cfSet(n);});if(ex.length)ok=ex;}
+  return ok.length===1?ok[0]:null;
+}
+function swFicheRemplir(ref){
+  var c=(SW._cmds||[]).find(function(x){return x.ref===ref;});if(!c)return;
+  var cl=swLireMessage(swV('sw-msg'));
+  if(cl.ref&&cl.ref!==ref){showToast('Ce message est celui de la commande '+cl.ref,'e');return;}
+  facCloseSheet();v2Create('commande');
+  var met=function(id,v){var e=document.getElementById(id);if(e&&v)e.value=v;};
+  met('fc-nom',cl.nom);met('fc-tel',cl.tel);met('fc-qrt',cl.adresse);met('fc-notes','Réf. site '+ref+(cl.note?' · '+cl.note:''));
+  if(/hors/i.test(cl.zone||c.zone||'')){toggleExp();met('fc-expv',cl.adresse.split(',')[0]);}
+  cmdProducts=c.art.map(function(a){
+    var p=newCmdProduct(),s=String(a.cap||'').match(/\d+\s*(?:go|gb|to|tb)/gi)||[],cap=function(x){var m=/(\d+)\s*(\w+)/.exec(x||'');return m?normCap(m[1],m[2]):'--';};
+    p.name=a.nom;p.stockage=cap(s[0]);p.ram=cap(s[1]);p.couleur=a.coul||'';p.qty=a.qte||1;p.prix=a.prix||0;return p;});
+  var mes=cmdProducts;renderCmdProducts();
+  cmdApres=function(id){swLocalMettre('bgm_site_fiches',ref,id);waFournisseur(id);};
+  ORDP.p.then(function(liste){
+    if(cmdProducts!==mes)return;
+    mes.forEach(function(p){
+      if(p.pid)return;
+      var t=swTrouver(p.name,p.stockage,p.ram==='--'?'':p.ram,liste),prix=p.prix;
+      if(t){ordpPick('cmd',p.id,t.id);p.prix=prix;}   /* le prix que le client a vu sur le site */
+    });
+    renderCmdProducts();
+  });
+  if(!cl.nom||!cl.tel)showToast('Ajoute le nom et le numéro du client','i');
 }
 
 /* ---------- produits ---------- */
